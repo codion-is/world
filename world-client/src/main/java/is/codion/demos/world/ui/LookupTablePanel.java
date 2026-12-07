@@ -53,7 +53,6 @@ import java.util.Optional;
 
 import static is.codion.demos.world.ui.LookupTablePanel.ExportFormat.CSV;
 import static is.codion.demos.world.ui.LookupTablePanel.ExportFormat.JSON;
-import static is.codion.framework.json.domain.EntityObjectMapper.entityObjectMapper;
 import static is.codion.swing.common.ui.component.Components.scrollPane;
 import static is.codion.swing.common.ui.component.Components.toolBar;
 import static is.codion.swing.common.ui.component.table.ConditionPanel.ConditionView.SIMPLE;
@@ -83,7 +82,7 @@ final class LookupTablePanel extends EntityTablePanel {
 		public abstract String defaultFileName();
 	}
 
-	private final EntityObjectMapper objectMapper = entityObjectMapper(model().entities());
+	private final EntityObjectMapper objectMapper;
 
 	private final State columnSelectionPanelVisible = State.state(true);
 	private final State mapDialogVisible = State.builder()
@@ -107,6 +106,10 @@ final class LookupTablePanel extends EntityTablePanel {
 		super(lookupModel, config -> config
 						.conditionView(SIMPLE));
 		columnSelectionPanelVisible.addConsumer(this::setColumnSelectionPanelVisible);
+		objectMapper = EntityObjectMapper.builder()
+						.entities(lookupModel.entities())
+						.includeNullValues(false)
+						.build();
 		table().setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
 		configurePopupMenuAndToolBar();
 		bindEvents();
@@ -185,9 +188,7 @@ final class LookupTablePanel extends EntityTablePanel {
 		if (mapKit.isShowing()) {
 			Collection<Entity> entities = model().selection().present().is() ?
 							model().selection().items().get() :
-							model().items()
-							.included()
-							.get();
+							model().items().included().get();
 			Maps.paintWaypoints(entities.stream()
 							.map(entity -> entity.optional(Lookup.CITY_LOCATION))
 							.flatMap(Optional::stream)
@@ -227,7 +228,7 @@ final class LookupTablePanel extends EntityTablePanel {
 						.task(() -> export(fileToSave, format))
 						.owner(this)
 						.title("Exporting data")
-						.onSuccess("Success", "Export successful")
+						.onSuccess("Success", "Data exported to " + fileToSave)
 						.onException("Export failed")
 						.execute();
 	}
@@ -281,9 +282,9 @@ final class LookupTablePanel extends EntityTablePanel {
 
 		return toolBar()
 						.controls(Controls.builder()
-						.control(createSelectAllColumnsControl(toggleColumnsControls))
-						.separator()
-						.actions(toggleColumnsControls.actions()))
+										.control(createSelectAllColumnsControl(toggleColumnsControls))
+										.separator()
+										.actions(toggleColumnsControls.actions()))
 						.floatable(false)
 						.orientation(SwingConstants.VERTICAL)
 						.toggleButtonType(ToggleButtonType.CHECKBOX)
